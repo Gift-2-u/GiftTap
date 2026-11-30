@@ -1,6 +1,7 @@
 /**
  * Durability reload popup — same idea as Instant Refill:
- * rate 1,000 $G2U = 1%, edit % or G2U, then Accept.
+ * rate 50 $G2U = 1%, edit % or G2U, then Accept.
+ * Balance prop should be on-chain wallet $G2U (not stale DB gft_token_balance).
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -241,7 +242,9 @@ export default function DurabilityReloadModal({
             type="button"
             disabled={busy || !canAccept}
             onClick={() => {
-              if (bal + 1e-9 < cost) {
+              // Soft check only — payment reads the Solana wallet ATA.
+              // Stale DB balance (0) must not block a funded wallet.
+              if (bal + 1e-9 < cost && bal > 0) {
                 setNotice(
                   `Not enough G2U (need ${cost.toLocaleString()}, have ${Math.floor(bal).toLocaleString()})`,
                 );

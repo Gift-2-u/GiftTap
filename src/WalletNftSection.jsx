@@ -108,6 +108,39 @@ export default function WalletNftSection({
   const [reloadOpen, setReloadOpen] = useState(false);
   const [localInv, setLocalInv] = useState(inventory || {});
   const [localGft, setLocalGft] = useState(Number(gftTokenBalance) || 0);
+  /** Prefer on-chain ATA $G2U — DB gft_token_balance is often stale / 0. */
+  const refreshOnChainG2u = useCallback(async () => {
+    const secret = String(walletSecret || '').trim();
+    if (!secret) return null;
+    try {
+      const connection = new Connection(RPC_URL, 'confirmed');
+      let playerKeypair;
+      if (secret.includes(' ')) {
+        playerKeypair = keypairFromMnemonic(secret.trim());
+      } else {
+        playerKeypair = Keypair.fromSecretKey(bs58.decode(secret));
+      }
+      if (
+        walletAddress &&
+        playerKeypair.publicKey.toBase58() !== String(walletAddress).trim()
+      ) {
+        return null;
+      }
+      const fromAta = getAssociatedTokenAddressSync(
+        MINT_ADDRESS,
+        playerKeypair.publicKey,
+      );
+      const balInfo = await connection.getTokenAccountBalance(fromAta);
+      const g2uUi = Number(balInfo?.value?.uiAmount);
+      if (!Number.isFinite(g2uUi)) return null;
+      setLocalGft(g2uUi);
+      if (typeof onGftBalanceChange === 'function') onGftBalanceChange(g2uUi);
+      return g2uUi;
+    } catch (e) {
+      console.warn('on-chain G2U refresh', e?.message || e);
+      return null;
+    }
+  }, [walletSecret, walletAddress, onGftBalanceChange]);
 
   /** Prefer in-game AppNotice / Marketplace txStatus — never window.alert ("gift2u.fun says…"). */
   const toast = (msg, ok = true) => {
@@ -180,6 +213,19 @@ export default function WalletNftSection({
         if (solBal < needSol) {
           throw new Error(
             `Need ~${(needSol / LAMPORTS_PER_SOL).toFixed(4)} SOL (0.0005 treasury fee + network).`,
+          );
+        }
+        let haveG2u = 0;
+        try {
+          const balInfo = await connection.getTokenAccountBalance(fromAta);
+          haveG2u = Number(balInfo?.value?.uiAmount) || 0;
+          setLocalGft(haveG2u);
+        } catch {
+          haveG2u = 0;
+        }
+        if (haveG2u < costG2u) {
+          throw new Error(
+            `Not enough $G2U in wallet (need ${costG2u.toLocaleString()}, have ${Math.floor(haveG2u).toLocaleString()}).`,
           );
         }
 
@@ -1449,7 +1495,10 @@ export default function WalletNftSection({
                 <button
                   type="button"
                   disabled={durBusy || selectedDurability >= 100}
-                  onClick={() => setReloadOpen(true)}
+                  onClick={() => {
+                    // Modal used to gate on DB gft_token_balance (often 0) while pay is on-chain
+                    void refreshOnChainG2u().finally(() => setReloadOpen(true));
+                  }}
                   style={{
                     width: '100%',
                     background:
