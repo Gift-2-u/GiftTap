@@ -11,6 +11,7 @@ import {
   jsonResponse,
   invObj,
   logEconomy,
+  logPlayerActivity,
   PLAYER_ECONOMY_SELECT,
   instantEconomyPatch,
   g2uShopEnabled,
@@ -172,6 +173,21 @@ serve(async (req) => {
         currency: currency === "g2u" ? "g2u_onchain" : currency,
         tap_power: patch.tap_power,
         tx_signature: txSignature || null,
+      },
+    });
+    await logPlayerActivity(sb, {
+      kind: "star_level_up",
+      playerId,
+      itemId: `star_L${toLevel}`,
+      amountG2u: currency === "g2u" ? costG2u : null,
+      feeSol: currency === "sol" ? costSol : null,
+      currency: currency === "g2u" ? "g2u" : "sol",
+      signature: txSignature || null,
+      meta: {
+        asset_id: assetId,
+        from_level: fromLevel,
+        to_level: toLevel,
+        cost_sol: costSol,
       },
     });
 

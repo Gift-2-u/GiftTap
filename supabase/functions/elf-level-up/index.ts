@@ -11,6 +11,7 @@ import {
   jsonResponse,
   invObj,
   logEconomy,
+  logPlayerActivity,
   echoMultiplier,
   rushDailyLimit,
   shadowHours,
@@ -321,6 +322,23 @@ serve(async (req) => {
         tap_power: patch.tap_power,
         max_daily_limit: patch.max_daily_limit,
         tx_signature: txSignature || null,
+      },
+    });
+    await logPlayerActivity(sb, {
+      kind: "elf_level_up",
+      playerId,
+      itemId: `${kind}_L${toLevel}`,
+      amountG2u: currency === "g2u" ? costG2u : null,
+      feeSol: currency === "sol" ? costSol : null,
+      currency: currency === "g2u" ? "g2u" : "sol",
+      signature: txSignature || null,
+      meta: {
+        nft_kind: kind,
+        asset_id: assetId,
+        rarity: safeRarity,
+        from_level: fromLevel,
+        to_level: toLevel,
+        cost_sol: costSol,
       },
     });
 

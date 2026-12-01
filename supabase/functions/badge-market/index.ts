@@ -16,6 +16,7 @@ import {
   corsHeaders,
   jsonResponse,
   logEconomy,
+  logPlayerActivity,
   invObj,
   BADGE_ITEM} from "../_shared/economy.ts";
 
@@ -461,6 +462,17 @@ serve(async (req) => {
           balance_after: sellerNext,
           ref: listingId,
           meta: { tier, qty, currency: "g2u", fee, buyer_id: playerId }});
+        await logPlayerActivity(sb, {
+          kind: "badge_market_buy",
+          playerId,
+          username: buyer.username || username || null,
+          itemId: `${tier}x${qty}`,
+          amountG2u: gross,
+          feeSol: null,
+          currency: "g2u",
+          signature: `badge_g2u_${listingId}_${playerId}`,
+          meta: { listing_id: listingId, tier, qty, fee, net, seller_id: listing.seller_id },
+        });
 
         return jsonResponse({
           success: true,
@@ -567,6 +579,24 @@ serve(async (req) => {
             seller_id: listing.seller_id,
             seller_wallet: sellerWallet,
             treasury: TREASURY_SOL}});
+        await logPlayerActivity(sb, {
+          kind: "badge_market_buy",
+          playerId,
+          username: buyer.username || username || null,
+          itemId: `${tier}x${qty}`,
+          amountG2u: null,
+          feeSol: gross,
+          currency: "sol",
+          signature: txSignature,
+          meta: {
+            listing_id: listingId,
+            tier,
+            qty,
+            fee,
+            net,
+            seller_id: listing.seller_id,
+          },
+        });
 
         return jsonResponse({
           success: true,

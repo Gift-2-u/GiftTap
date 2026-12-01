@@ -83,20 +83,48 @@ export async function logNftMintSale(
       { onConflict: "asset_id", ignoreDuplicates: true },
     );
     if (error) console.warn("nft_sales insert failed", error.message || error);
+    const price = opts.priceSol != null ? Number(opts.priceSol) : null;
+    if (price != null && Number.isFinite(price) && price > 0) {
+      await logPlayerActivity(sb, {
+        kind: "nft_mint",
+        playerId: opts.playerId,
+        username: opts.username,
+        itemId: `${opts.elf}_${opts.rarity}`,
+        amountG2u: null,
+        feeSol: price,
+        currency: "sol",
+        signature: opts.signature || null,
+        meta: {
+          elf: opts.elf,
+          rarity: opts.rarity,
+          asset_id: assetId,
+          promo: !!opts.promo,
+        },
+      });
+    }
   } catch (e) {
     console.warn("nft_sales log failed", e);
   }
 }
 
+/** Spend/earn kinds for durable player_activity (open string — no DB CHECK). */
 export type PlayerActivityKind =
   | "premium_boost"
   | "hud_boost"
   | "milestone_claim"
-  | "mystery_gift";
+  | "mystery_gift"
+  | "durability_topup"
+  | "elf_level_up"
+  | "star_level_up"
+  | "badge_market_buy"
+  | "nft_market_buy"
+  | "nft_mint"
+  | string;
 
 /**
  * Durable player_activity table (never pruned — unlike economy_events).
  * Supabase → Table Editor → player_activity.
+ * Logs every SOL / $G2U spend (and key earns). Failures warn only — never block the buy.
  */
 export async function logPlayerActivity(
   sb: SupabaseClient,
@@ -114,12 +142,22 @@ export async function logPlayerActivity(
   },
 ) {
   const playerId = String(opts.playerId || "").trim();
-  if (!playerId || !opts.kind) return;
+  const kind = String(opts.kind || "").trim();
+  if (!playerId || !kind) return;
   try {
+    let username = opts.username ? String(opts.username) : null;
+    if (!username) {
+      const { data: p } = await sb
+        .from("players")
+        .select("username")
+        .eq("telegram_id", playerId)
+        .maybeSingle();
+      if (p?.username) username = String(p.username);
+    }
     const row: Record<string, unknown> = {
-      kind: opts.kind,
+      kind,
       player_id: playerId,
-      username: opts.username ? String(opts.username) : null,
+      username,
       item_id: opts.itemId != null ? String(opts.itemId) : null,
       amount_g2u: opts.amountG2u != null ? Number(opts.amountG2u) : null,
       fee_sol: opts.feeSol != null ? Number(opts.feeSol) : null,

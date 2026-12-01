@@ -17,6 +17,7 @@ import {
   corsHeaders,
   jsonResponse,
   logEconomy,
+  logPlayerActivity,
 } from "../_shared/economy.ts";
 
 const FEE_BPS = 500;
@@ -410,6 +411,23 @@ serve(async (req) => {
           listing_id: listingId,
           asset_id: listing.asset_id,
           gross,
+          fee,
+          net,
+          seller_id: listing.seller_id,
+        },
+      });
+      await logPlayerActivity(sb, {
+        kind: "nft_market_buy",
+        playerId,
+        username: buyerRow?.username || username || null,
+        itemId: String(listing.asset_id || listingId),
+        amountG2u: null,
+        feeSol: gross,
+        currency: "sol",
+        signature: txSignature,
+        meta: {
+          listing_id: listingId,
+          asset_id: listing.asset_id,
           fee,
           net,
           seller_id: listing.seller_id,

@@ -16,6 +16,7 @@ import {
   jsonResponse,
   invObj,
   logEconomy,
+  logPlayerActivity,
 } from "../_shared/economy.ts";
 import {
   NFT_ACTIVE_KEY,
@@ -186,6 +187,21 @@ serve(async (req) => {
         currency: "g2u_onchain",
         master: MASTER,
         fee_sol: 0.0005,
+      },
+    });
+    await logPlayerActivity(sb, {
+      kind: "durability_topup",
+      playerId,
+      itemId: kind,
+      amountG2u: costG2u,
+      feeSol: 0.0005,
+      currency: "g2u",
+      signature: txSignature,
+      meta: {
+        asset_id: assetId || null,
+        percent_added: add,
+        durability_before: before,
+        durability_after: after,
       },
     });
 
